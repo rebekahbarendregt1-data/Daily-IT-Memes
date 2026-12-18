@@ -20,7 +20,7 @@
     gap: 12px;
     padding: max(10px, env(safe-area-inset-top)) 10px max(10px, env(safe-area-inset-bottom));
   }
-  #meme {
+  #meme, #vid {
     display: block;
     max-width: 100%;
     max-height: calc(100dvh - 70px);
@@ -29,12 +29,13 @@
     object-fit: contain;
     border-radius: 6px;
   }
-  #meme[hidden] { display: none; }
+  #meme[hidden], #vid[hidden] { display: none; }
   #foot { font-size: 13px; text-align: center; min-height: 1.4em; }
 </style>
 </head>
 <body>
   <img id="meme" alt="Tech support meme of the day" hidden>
+  <video id="vid" muted loop autoplay playsinline controls preload="auto" hidden></video>
   <div id="foot">Loading…</div>
 
 <script>
@@ -45,11 +46,12 @@ var RANDOM_EACH_SCAN = false;  // false: everyone sees the same meme each day
 /* -------------------------------------------------------------------
    Name your images 1, 2, 3 ... up to COUNT and put them in the "memes"
    folder, e.g.  memes/1.jpg  memes/2.png  memes/3.webp
-   (jpg, jpeg, png, webp and gif all work, and you can mix them).
+   (jpg, jpeg, png, webp, gif, mp4 and webm all work, and you can mix them).
    Preview a specific one by adding ?n=7 to the web address.
 ------------------------------------------------------------------- */
 
-var EXTS = ["jpg", "png", "jpeg", "webp", "gif"];
+var EXTS = ["jpg", "png", "jpeg", "webp", "gif", "mp4", "webm"];
+var VIDEO = { mp4: true, webm: true };
 
 // Same shuffled order every time, so memes look random but don't repeat until all are used.
 function seededOrder(n) {
@@ -86,24 +88,37 @@ if (!isNaN(forced)) {
 }
 
 var skips = 0, extIdx = 0;
-function load() {
-  img.src = "memes/" + num + "." + EXTS[extIdx];
-}
-img.onload = function () {
-  img.hidden = false;
+var vid = document.getElementById("vid");
+
+function showDate() {
   foot.textContent = "Tech support meme of the day · " +
     now.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
-};
-img.onerror = function () {
+}
+function next() {
   extIdx++;
   if (extIdx < EXTS.length) { load(); return; }
   // No file with this number: move on to the next number (handles gaps in numbering).
   extIdx = 0;
   skips++;
-  if (skips > 5) { foot.textContent = "Couldn’t find a meme image. Check the memes folder."; return; }
-  num = num % COUNT + 1;
+  // A few steps forward first (handles small gaps), then fall back to 1, 2, 3...
+  // so something always shows even if COUNT is set higher than the real number of files.
+  if (skips <= 3) num = num % COUNT + 1;
+  else if (skips <= 12) num = skips - 3;
+  else { foot.textContent = "Couldn’t find a meme. Check that the memes folder has files named 1.jpg, 2.jpg…"; return; }
   load();
+}
+function load() {
+  var ext = EXTS[extIdx], path = "memes/" + num + "." + ext;
+  if (VIDEO[ext]) { vid.src = path; vid.load(); }
+  else { img.src = path; }
+}
+img.onload = function () { img.hidden = false; showDate(); };
+img.onerror = next;
+vid.onloadeddata = function () {
+  vid.hidden = false; showDate();
+  var p = vid.play(); if (p && p.catch) p.catch(function () {});
 };
+vid.onerror = next;
 load();
 </script>
 </body>
